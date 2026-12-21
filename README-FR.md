@@ -10,8 +10,8 @@ Scripts JavaScript à lancer directement dans la console du navigateur pour supp
 
 | Fichier | Description |
 |---|---|
-| `instagram_comment_deleter_fr.js` | Supprime tous tes commentaires en masse |
-| `instagram_unlike_fr.js` | Retire tous tes likes en masse |
+| `comment-cleaner-tool` | Supprime tous tes commentaires en masse |
+| `like-cleaner-tool` | Retire tous tes likes en masse |
 
 ---
 
@@ -51,9 +51,9 @@ Appuie sur **F12** (ou clic droit sur la page → "Inspecter"), puis clique sur 
 
 ### Étape 3 — Colle le bon script
 
-**Pour les commentaires** → copie tout le contenu de `instagram_comment_deleter_fr.js`
+**Pour les commentaires** → copie tout le contenu de `comment-cleaner-tool`
 
-**Pour les likes** → copie tout le contenu de `instagram_unlike_fr.js`
+**Pour les likes** → copie tout le contenu de `like-cleaner-tool`
 
 Colle le code dans la console et appuie sur **Entrée**.
 
