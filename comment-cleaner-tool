@@ -1,4 +1,4 @@
-// ==== comment-cleaner ====
+// ==== comment-cleaner-tool ====
 // À coller dans la console (F12) sur instagram.com/your_activity/interactions/comments
 // Arrêt d'urgence : stopAuto = true
 // Relancer : stopAuto = false; deleteLoop();
