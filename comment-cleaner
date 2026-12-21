@@ -1,23 +1,22 @@
+// ==== comment-cleaner ====
+// À coller dans la console (F12) sur instagram.com/your_activity/interactions/comments
+// Arrêt d'urgence : stopAuto = true
+// Relancer : stopAuto = false; deleteLoop();
+
 // ==== TIMING (ajuste si besoin) ====
 const MAX_POPUP_WAIT = 5000;
 const POPUP_POLL_INTERVAL = 200;
 const WAIT_AFTER_DELETE = 12000;
-const TIME_AFTER_SELECT = 400;
-const BATCH_SIZE = 15;
-const TIME_BETWEEN_SELECTIONS = 150;
+const TIME_AFTER_SELECT = 600;
+const BATCH_SIZE = 15; // pour un premier test, mets 2
+const TIME_BETWEEN_SELECTIONS = 200;
+const MAX_LOAD_TRIES = 3; // tentatives de scroll pour charger plus de commentaires
 
-// Stop global
 window.stopAuto = false;
 
-// Sélecteur du cercle de sélection
-const CIRCLE_SELECTOR =
-  'div[data-bloks-name="ig.components.Icon"][style*="circle__outline__24-4x.png"]';
-
-const SELECT_TOGGLE_SELECTOR =
-  'span[data-bloks-name="bk.components.Text"]';
-
-const TEXTSPAN_SELECTOR =
-  'span[data-bloks-name="bk.components.TextSpan"]';
+// Cercle de sélection : un <div> dont le style contient l'icône "circle__outline"
+// (Instagram n'utilise plus data-bloks-name ni les classes _a9-v)
+const CIRCLE_SELECTOR = 'div[style*="circle__outline"]';
 
 // Textes EN et FR supportés
 const SELECT_TEXTS = ["Select", "Sélectionner"];
@@ -37,158 +36,146 @@ function isVisible(el) {
   );
 }
 
+// Les <span> de texte ont pointer-events:none : le vrai clic doit viser
+// l'élément réellement sous le curseur (le parent cliquable).
+function realClick(el) {
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  if (hit) {
+    hit.click();
+    return;
+  }
+  let n = el;
+  while (n && !/pointer-events:\s*auto/.test(n.getAttribute("style") || "")) {
+    n = n.parentElement;
+  }
+  (n || el).click();
+}
+
+// <span> dont le texte est exactement l'un des textes donnés
+function findLeaves(texts) {
+  return Array.from(document.querySelectorAll("span")).filter(
+    el => el.children.length === 0 && texts.includes(el.textContent.trim()) && isVisible(el)
+  );
+}
+
 async function clickSelectIfVisible() {
-  const spans = Array.from(document.querySelectorAll(SELECT_TOGGLE_SELECTOR))
-    .filter(el => SELECT_TEXTS.includes(el.textContent.trim()));
-
-  for (const span of spans) {
-    if (!isVisible(span)) continue;
-    try {
-      span.click();
-      console.log("▶ Cliqué sur Sélectionner");
-      await delay(TIME_AFTER_SELECT);
-      return true;
-    } catch (e) {
-      console.log("⚠ Échec du clic sur Sélectionner :", e);
-    }
+  const leaf = findLeaves(SELECT_TEXTS)[0];
+  if (!leaf) return false;
+  try {
+    realClick(leaf);
+    console.log("▶ Cliqué sur Sélectionner");
+    await delay(TIME_AFTER_SELECT);
+    return true;
+  } catch (e) {
+    console.log("⚠ Échec du clic sur Sélectionner :", e);
+    return false;
   }
-  return false;
 }
 
-function getVisibleCircleBatch() {
-  const circles = Array.from(document.querySelectorAll(CIRCLE_SELECTOR))
-    .filter(el => isVisible(el));
-  return circles.slice(0, BATCH_SIZE);
+function getVisibleCircles() {
+  return Array.from(document.querySelectorAll(CIRCLE_SELECTOR)).filter(isVisible);
 }
 
-function countVisibleCircles() {
-  return Array.from(document.querySelectorAll(CIRCLE_SELECTOR))
-    .filter(el => isVisible(el)).length;
+function getBulkDeleteLeaf() {
+  const leaves = findLeaves(DELETE_TEXTS);
+  return leaves.length ? leaves[leaves.length - 1] : null;
 }
 
-function getBulkDeleteButton() {
-  const deleteLabels = Array.from(
-    document.querySelectorAll(TEXTSPAN_SELECTOR)
-  ).filter(el => DELETE_TEXTS.includes(el.textContent.trim()));
-
-  for (const label of deleteLabels) {
-    if (label.closest('div._a9-v')) continue;
-    if (!isVisible(label)) continue;
-
-    let clickable =
-      label.closest('button, [role="button"], [tabindex]') ||
-      label.parentElement;
-
-    if (!clickable) continue;
-    if (!isVisible(clickable)) continue;
-
-    const rect = clickable.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.4) continue;
-
-    return clickable;
-  }
-
-  // Fallback : cherche directement le bouton "Supprimer" en bas de page
-  const allButtons = Array.from(document.querySelectorAll('button, [role="button"]'));
-  for (const btn of allButtons) {
-    const txt = btn.innerText && btn.innerText.trim();
-    if (txt && DELETE_TEXTS.some(d => txt.startsWith(d))) {
-      if (!isVisible(btn)) continue;
-      const rect = btn.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.4) continue;
-      return btn;
-    }
-  }
-
-  return null;
+// Le bouton est grisé (alpha 0.3) tant que rien n'est sélectionné
+function looksDisabled(leaf) {
+  return /rgba\([^)]*0\.3\)/.test(leaf.getAttribute("style") || "");
 }
 
-function getPopupDeleteButton() {
-  // Popup standard
-  const buttons = document.querySelectorAll('div._a9-v button');
-  for (const btn of buttons) {
-    const txt = btn.innerText && btn.innerText.trim();
-    if (txt && DELETE_TEXTS.some(d => txt.startsWith(d))) {
-      return btn;
-    }
-  }
-
-  // Fallback : tous les boutons dans une dialog/popup
-  const dialogs = document.querySelectorAll('[role="dialog"] button');
-  for (const btn of dialogs) {
-    const txt = btn.innerText && btn.innerText.trim();
-    if (txt && DELETE_TEXTS.some(d => txt.startsWith(d))) {
-      return btn;
-    }
-  }
-
-  return null;
-}
-
-async function waitForPopupDelete() {
+async function waitForPopupDelete(countBefore) {
   const start = Date.now();
   while (Date.now() - start < MAX_POPUP_WAIT) {
-    const btn = getPopupDeleteButton();
-    if (btn) return btn;
+    const dialogBtn = Array.from(document.querySelectorAll('[role="dialog"] button, [role="dialog"] [role="button"]'))
+      .find(b => DELETE_TEXTS.some(d => (b.innerText || "").trim().startsWith(d)));
+    if (dialogBtn) return dialogBtn;
+
+    const leaves = findLeaves(DELETE_TEXTS);
+    if (leaves.length > countBefore) return leaves[leaves.length - 1];
+
     await delay(POPUP_POLL_INTERVAL);
   }
   return null;
 }
 
+async function loadMore() {
+  const scrollers = Array.from(document.querySelectorAll("div")).filter(
+    el => el.scrollHeight > el.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)
+  );
+  scrollers.forEach(el => { el.scrollTop = el.scrollHeight; });
+  window.scrollTo(0, document.body.scrollHeight);
+  await delay(2500);
+}
+
 async function deleteLoop() {
-  console.log("▶ Démarrage. Sélectionner → jusqu'à 15 commentaires → Supprimer → attente.");
+  console.log(`▶ Démarrage. Sélectionner → ${BATCH_SIZE} commentaires max → Supprimer → attente.`);
 
   while (!window.stopAuto) {
     await clickSelectIfVisible();
 
-    let batch = getVisibleCircleBatch();
-    if (batch.length === 0) {
+    let circles = getVisibleCircles();
+    for (let i = 0; circles.length === 0 && i < MAX_LOAD_TRIES; i++) {
+      console.log("… Aucun cercle visible, tentative de chargement de la suite.");
+      await loadMore();
+      await clickSelectIfVisible();
+      circles = getVisibleCircles();
+    }
+    if (circles.length === 0) {
       console.log("✔ Aucun commentaire visible à traiter. Terminé.");
       break;
     }
 
+    const batch = circles.slice(0, BATCH_SIZE);
     console.log(`✅ Sélection de ${batch.length} commentaire(s) dans ce lot.`);
 
     for (const circle of batch) {
       try {
-        circle.click();
+        realClick(circle);
         await delay(TIME_BETWEEN_SELECTIONS);
       } catch (e) {
         console.log("⚠ Échec du clic sur le cercle :", e);
       }
     }
 
-    const bulkDeleteBtn = getBulkDeleteButton();
-    if (!bulkDeleteBtn) {
+    const bulkLeaf = getBulkDeleteLeaf();
+    if (!bulkLeaf) {
       console.log("⚠ Bouton Supprimer (bas de page) introuvable. Arrêt.");
       break;
     }
+    if (looksDisabled(bulkLeaf)) {
+      console.log("⚠ Le bouton Supprimer est grisé : aucune sélection prise en compte. Arrêt.");
+      break;
+    }
 
+    const countBefore = findLeaves(DELETE_TEXTS).length;
     try {
-      bulkDeleteBtn.click();
+      realClick(bulkLeaf);
       console.log("▶ Cliqué sur Supprimer (bas de page).");
     } catch (e) {
       console.log("⚠ Échec du clic sur Supprimer :", e);
       break;
     }
 
-    const popupDelete = await waitForPopupDelete();
+    const popupDelete = await waitForPopupDelete(countBefore);
     if (popupDelete) {
       try {
-        popupDelete.click();
+        realClick(popupDelete);
         console.log("🗑 Confirmation de suppression dans la popup.");
       } catch (e) {
         console.log("⚠ Échec du clic sur la popup (on continue quand même).", e);
       }
     } else {
-      console.log("ℹ Pas de popup détectée — suppression sans confirmation.");
+      console.log("ℹ Pas de popup détectée — suppression sans confirmation ?");
     }
 
     console.log(`⏳ Attente de ${WAIT_AFTER_DELETE / 1000}s avant le prochain lot...`);
     await delay(WAIT_AFTER_DELETE);
 
-    const remainingVisible = countVisibleCircles();
-    console.log(`👀 Cercles visibles après suppression : ${remainingVisible}`);
+    console.log(`👀 Cercles visibles après suppression : ${getVisibleCircles().length}`);
 
     if (window.stopAuto) {
       console.log("⛔ Arrêté manuellement.");
