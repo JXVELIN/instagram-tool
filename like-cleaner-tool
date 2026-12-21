@@ -11,7 +11,7 @@ window.stopAuto = false;
 
 // Textes EN et FR supportés
 const SELECT_TEXTS   = ["Select", "Sélectionner"];
-const UNLIKE_TEXTS   = ["Unlike", "Je n'aime plus", "Remove Like","Je","n'aime","plus"];
+const UNLIKE_TEXTS   = ["Unlike", "Je n’aime plus", "Remove Like","Je","n'aime","plus"];
 
 const SELECT_TOGGLE_SELECTOR = 'span[data-bloks-name="bk.components.Text"]';
 const TEXTSPAN_SELECTOR      = 'span[data-bloks-name="bk.components.TextSpan"]';
@@ -86,7 +86,7 @@ function countVisibleCheckboxes() {
     .filter(el => isVisible(el)).length;
 }
 
-// Bouton "Je n'aime plus" / "Unlike" en bas de page
+// Bouton "Je n’aime plus" / "Unlike" en bas de page
 function getBulkUnlikeButton() {
   // Méthode 1 : TextSpan bloks
   const labels = Array.from(document.querySelectorAll(TEXTSPAN_SELECTOR))
@@ -134,7 +134,7 @@ function getBulkUnlikeButton() {
   return null;
 }
 
-// Popup de confirmation "Je n'aime plus" / "Unlike"
+// Popup de confirmation "Je n’aime plus" / "Unlike"
 function getPopupUnlikeButton() {
   const selectors = ['div._a9-v button', '[role="dialog"] button'];
   for (const sel of selectors) {
@@ -159,7 +159,7 @@ async function waitForPopupUnlike() {
 
 async function unlikeLoop() {
   console.log("▶ Démarrage. Va sur : instagram.com/your_activity/interactions/likes");
-  console.log("▶ Sélectionner → jusqu'à 15 likes → Je n'aime plus → attente.");
+  console.log("▶ Sélectionner → jusqu'à 15 likes → Je n’aime plus → attente.");
 
   while (!window.stopAuto) {
     await clickSelectIfVisible();
@@ -183,14 +183,14 @@ async function unlikeLoop() {
 
     const unlikeBtn = getBulkUnlikeButton();
     if (!unlikeBtn) {
-      console.log("⚠ Bouton 'Je n'aime plus' introuvable en bas de page. Arrêt.");
+      console.log("⚠ Bouton 'Je n’aime plus' introuvable en bas de page. Arrêt.");
       console.log("💡 Essaie de relancer : stopAuto = false; unlikeLoop();");
       break;
     }
 
     try {
       unlikeBtn.click();
-      console.log("▶ Cliqué sur 'Je n'aime plus' (bas de page).");
+      console.log("▶ Cliqué sur 'Je n’aime plus' (bas de page).");
     } catch (e) {
       console.log("⚠ Échec du clic :", e);
       break;
